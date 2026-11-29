@@ -286,7 +286,19 @@
     const urlParams = new URLSearchParams(window.location.search);
     const nombre = urlParams.get('nom') || "ELVIN ROCA R.";
     const ci = urlParams.get('ci') || "123";
-    const dir = urlParams.get('dir') || "SANTA CRUZ";
+    const dirRaw = urlParams.get('dir') || "SANTA CRUZ";
+    const dir = dirRaw
+        .replace(/[\r\n]+/g, ' ')
+        .replace(/\s*-\s*/g, ' - ')
+        .replace(/\s*:\s*/g, ': ')
+        .replace(/\s*-\s*$/g, '')
+        .replace(/\s*,\s*$/g, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+    const lugarLimpio = dir
+        .split(/\s*-?\s*(?:NACIONALIDAD|NACIONALIODAD|ESTADO CIVIL|DIRECCION)\s*:?/i)[0]
+        .replace(/\s*-\s*$/g, '')
+        .trim() || "SANTA CRUZ";
     const moneda = urlParams.get('mon') || "Bs.";
     const capital = urlParams.get('cap') || "5000";
     const literal = urlParams.get('lit') || "CINCO MIL CON 00/100 BOLIVIANOS";
@@ -318,7 +330,7 @@
             hour: '2-digit',
             minute: '2-digit'
         });
-        return `${dir} — Suscrito el ${fecha} a las ${hora}`;
+        return `${lugarLimpio} — Suscrito el ${fecha} a las ${hora}`;
     }
 
     document.getElementById('footer-suscripcion').innerText = obtenerFechaHoraSuscripcion();
