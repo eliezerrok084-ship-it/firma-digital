@@ -16,7 +16,7 @@
             align-items: flex-start; 
             min-height: 100vh; 
             margin: 0; 
-            padding: 10px 5px; 
+            padding: 30px 15px; 
         }
         .sheet { 
             background: #ffffff !important; 
@@ -34,14 +34,14 @@
         h2 { 
             margin: 0 0 25px 0; 
             color: #000000; 
-            font-size: 18px; 
+            font-size: 22px; 
             font-weight: bold;
             text-align: center;
             letter-spacing: 1px;
             font-family: Arial, sans-serif;
         }
         .contrato-texto {
-            font-size: 12px;
+            font-size: 13.5px;
             line-height: 1.6;
             color: #111111;
             text-align: justify;
@@ -52,10 +52,10 @@
         .detalle-box {
             background: #f8fafc; 
             border: 1px solid #94a3b8; 
-            padding: 12px 13px; 
+            padding: 12px 15px; 
             border-radius: 4px; 
             margin: 10px 0 15px 0; 
-            font-size: 11px;
+            font-size: 13px;
             font-weight: bold;
         }
         .detalle-box div { margin-bottom: 4px; }
@@ -63,7 +63,7 @@
         .ci-section {
             background: #f8fafc;
             border: 1px solid #cbd5e1;
-            padding: 12px;
+            padding: 14px;
             border-radius: 6px;
             margin-top: 25px;
             margin-bottom: 20px;
@@ -72,14 +72,26 @@
             font-size: 12px;
             font-weight: bold;
             color: #1e3a8a;
-            margin-bottom: 8px;
+            margin-bottom: 10px;
             text-align: center;
             font-family: Arial, sans-serif;
         }
         .ci-grid {
             display: grid;
             grid-template-columns: 1fr 1fr;
-            gap: 10px;
+            gap: 12px;
+        }
+        .ci-item {
+            display: flex;
+            flex-direction: column;
+        }
+        .ci-label-fuera {
+            font-size: 11.5px;
+            font-weight: bold;
+            color: #1e293b;
+            margin-bottom: 6px;
+            text-align: center;
+            font-family: Arial, sans-serif;
         }
         .ci-upload-box {
             border: 2px dashed #94a3b8;
@@ -92,19 +104,22 @@
             color: #475569;
             font-weight: bold;
             font-family: Arial, sans-serif;
-            min-height: 90px;
+            min-height: 165px;
             display: flex;
             flex-direction: column;
             justify-content: center;
             align-items: center;
         }
         .ci-upload-box input { display: none; }
+        .ci-placeholder {
+            display: block;
+        }
         .ci-preview {
             width: 100%;
-            height: 70px;
+            height: 150px;
             object-fit: contain;
             border-radius: 3px;
-            margin-top: 5px;
+            margin-top: 0;
             display: none;
         }
 
@@ -213,8 +228,10 @@
         <p><strong>CUARTA:</strong> El DEUDOR garantiza el fiel cumplimiento de la obligación contraída en el presente contrato con todos sus bienes muebles e inmuebles, habidos y por haber, presentes y futuros, sin exclusión alguna.</p>
         
         <p><strong>QUINTA:</strong> El incumplimiento en el pago de una sola de las cuotas pactadas hará que la totalidad de la deuda se considere de plazo vencido, líquido y exigible. En tal caso, el ACREEDOR queda plenamente facultado para exigir el PAGO TOTAL del capital adeudado, más los intereses generados y gastos (administrativos y judiciales), el cual deberá ser cancelado por el DEUDOR en su integridad en un plazo máximo de 72 horas calendario a partir de la notificación o requerimiento.</p>
+
+        <p><strong>SEXTA:</strong> Previa solicitud escrita del DEUDOR y a exclusiva aceptación del ACREEDOR, las partes podrán acordar una reprogramación de fechas o un refinanciamiento del saldo adeudado mediante documento escrito. Dicha operación no constituirá novación ni extinguirá las garantías, intereses o cargos devengados hasta la fecha del acuerdo, salvo que expresamente se establezca lo contrario por escrito, y quedará sujeta a la liquidación previa de los valores o condiciones que el ACREEDOR determine al momento de aprobarla.</p>
         
-        <p><strong>SEXTA:</strong> Declaro mi plena conformidad con todas las cláusulas, terms y condiciones establecidas en el presente documento.</p>
+        <p><strong>SÉPTIMA:</strong> Declaro mi plena conformidad con todas las cláusulas, términos y condiciones establecidas en el presente documento.</p>
     </div>
 
     <div class="firma-contenedor">
@@ -230,20 +247,28 @@
     </div>
 
     <div class="ci-section" id="seccion-ci">
-        <div class="ci-title"></div>
+        <div class="ci-title">FOTOGRAFÍA DE CÉDULA DE IDENTIDAD</div>
         <div class="ci-grid">
-            <label class="ci-upload-box" id="box-anverso">
-                 C.I. Anverso
-                <input type="file" id="file-anverso" accept="image/*" onchange="mostrarPreview(this, 'prev-anverso', 'box-anverso')">
-                <img id="prev-anverso" class="ci-preview" crossorigin="anonymous">
-            </label>
-            <label class="ci-upload-box" id="box-reverso">
-                C.I. Reverso
-                <input type="file" id="file-reverso" accept="image/*" onchange="mostrarPreview(this, 'prev-reverso', 'box-reverso')">
-                <img id="prev-reverso" class="ci-preview" crossorigin="anonymous">
-            </label>
+            <div class="ci-item">
+                <div class="ci-label-fuera">C.I. Anverso</div>
+                <label class="ci-upload-box" id="box-anverso">
+                    <span class="ci-placeholder">📁 Subir C.I. Anverso</span>
+                    <input type="file" id="file-anverso" accept="image/*" onchange="mostrarPreview(this, 'prev-anverso', 'box-anverso')">
+                    <img id="prev-anverso" class="ci-preview" crossorigin="anonymous">
+                </label>
+            </div>
+            <div class="ci-item">
+                <div class="ci-label-fuera">C.I. Reverso</div>
+                <label class="ci-upload-box" id="box-reverso">
+                    <span class="ci-placeholder">📁 Subir C.I. Reverso</span>
+                    <input type="file" id="file-reverso" accept="image/*" onchange="mostrarPreview(this, 'prev-reverso', 'box-reverso')">
+                    <img id="prev-reverso" class="ci-preview" crossorigin="anonymous">
+                </label>
+            </div>
         </div>
     </div>
+
+    <div class="footer-digital" id="footer-suscripcion"></div>
 
     <div class="btn-group" id="controles-botones">
         <button class="btn-send" onclick="enviar()">ENVIAR CONTRATO</button>
@@ -255,6 +280,7 @@
     const canvas = document.getElementById('canvas-firma');
     const ctx = canvas.getContext('2d');
     let dibujando = false;
+    let hayFirma = false;
     let linkWhatsAppGlobal = "";
 
     const urlParams = new URLSearchParams(window.location.search);
@@ -281,6 +307,22 @@
         return partes.join(',');
     }
 
+    function obtenerFechaHoraSuscripcion() {
+        const ahora = new Date();
+        const fecha = ahora.toLocaleDateString('es-BO', {
+            year: 'numeric',
+            month: '2-digit',
+            day: '2-digit'
+        });
+        const hora = ahora.toLocaleTimeString('es-BO', {
+            hour: '2-digit',
+            minute: '2-digit'
+        });
+        return `${dir} — Suscrito el ${fecha} a las ${hora}`;
+    }
+
+    document.getElementById('footer-suscripcion').innerText = obtenerFechaHoraSuscripcion();
+
     window.onload = function() {
         const contratoKey = `contrato_firmado_${ci}`;
         const yaFirmado = localStorage.getItem(contratoKey);
@@ -304,19 +346,31 @@
         ajustarResolucion();
     };
 
+    window.addEventListener('resize', function() {
+        ajustarResolucion(true);
+    });
+
     function mostrarPantallaCerrada() {
         document.body.innerHTML = `
             <div style="background: #ffffff; max-width: 500px; margin: 50px auto; padding: 40px; border-radius: 8px; text-align: center; box-shadow: 0 4px 15px rgba(0,0,0,0.15); border: 1px solid #94a3b8;">
-                <h2 style="color: #1e3a8a; font-family: Arial, sans-serif; margin-bottom: 15px;">ENLACE DESACTIVADO</h2>
+                <h2 style="color: #1e3a8a; font-family: Arial, sans-serif; margin-bottom: 15px;">CONTRATO YA FIRMADO</h2>
                 <p style="font-size: 14px; line-height: 1.6; color: #334155;">Este contrato digital ya fue firmado y descargado con éxito anteriormente.</p>
-                <p style="font-size: 12px; color: #64748b; margin-top: 15px;">Consultas contactarce con Invrsiones Roca.</p>
-                <p style="font-size: 12px; color: #64748b; margin-top: 15px;">Att.Eliezer Roca.</p>
+                <p style="font-size: 12px; color: #64748b; margin-top: 15px;">Por seguridad, este enlace ha quedado desactivado.</p>
             </div>
         `;
     }
 
-    function ajustarResolucion() {
+    function ajustarResolucion(conservarFirma = false) {
         const rect = canvas.getBoundingClientRect();
+        if (rect.width === 0 || rect.height === 0) return;
+
+        let firmaPrevia = null;
+        if (conservarFirma && hayFirma) {
+            firmaPrevia = new Image();
+            firmaPrevia.src = canvas.toDataURL("image/png");
+        }
+
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
         canvas.width = rect.width * 2;
         canvas.height = rect.height * 2;
         ctx.scale(2, 2);
@@ -324,6 +378,12 @@
         ctx.lineWidth = 2.2;
         ctx.lineCap = "round";
         ctx.lineJoin = "round";
+
+        if (firmaPrevia) {
+            firmaPrevia.onload = function() {
+                ctx.drawImage(firmaPrevia, 0, 0, rect.width, rect.height);
+            };
+        }
     }
 
     document.getElementById('txt-nombre').innerText = nombre;
@@ -356,7 +416,7 @@
                     
                     let ancho = imgTemp.width;
                     let alto = imgTemp.height;
-                    const maxTam = 800;
+                    const maxTam = 1500;
 
                     if (ancho > alto && ancho > maxTam) {
                         alto *= maxTam / ancho;
@@ -370,7 +430,7 @@
                     canvasComp.height = alto;
                     ctxComp.drawImage(imgTemp, 0, 0, ancho, alto);
 
-                    const imagenComprimida = canvasComp.toDataURL('image/jpeg', 0.75);
+                    const imagenComprimida = canvasComp.toDataURL('image/jpeg', 0.90);
 
                     const img = document.getElementById(imgId);
                     img.crossOrigin = "anonymous";
@@ -378,6 +438,8 @@
                     img.style.display = 'block';
                     
                     const box = document.getElementById(boxId);
+                    const placeholder = box.querySelector('.ci-placeholder');
+                    if (placeholder) placeholder.style.display = 'none';
                     box.style.border = "1px solid #16a34a";
                     box.style.background = "#f0fdf4";
                 }
@@ -395,6 +457,7 @@
 
     function iniciar(e) {
         dibujando = true;
+        hayFirma = true;
         const p = obtenerPos(e);
         ctx.beginPath();
         ctx.moveTo(p.x, p.y);
@@ -403,6 +466,7 @@
     function mover(e) {
         if (!dibujando) return;
         e.preventDefault();
+        hayFirma = true;
         const p = obtenerPos(e);
         ctx.lineTo(p.x, p.y);
         ctx.stroke();
@@ -418,10 +482,13 @@
     canvas.addEventListener('touchmove', mover, {passive: false});
     canvas.addEventListener('touchend', detener);
 
-    function limpiar() { ctx.clearRect(0, 0, canvas.width, canvas.height); }
+    function limpiar() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        hayFirma = false;
+    }
 
     function enviar() {
-        if (canvas.toDataURL("image/png").length < 2000) {
+        if (!hayFirma || canvas.toDataURL("image/png").length < 2000) {
             return alert("Por favor, realice su firma digital antes de enviar.");
         }
 
@@ -432,11 +499,31 @@
             return alert("Por favor, suba obligatoriamente ambas fotografías de su Cédula de Identidad (Anverso y Reverso) para continuar.");
         }
 
+        document.getElementById('footer-suscripcion').innerText = obtenerFechaHoraSuscripcion();
+
         const btnWaFijo = document.getElementById('btn-wa-fijo');
         const btnClearFirma = document.querySelector('.btn-clear');
+        const instruccionFirma = document.querySelector('.instruccion');
+        const boxAnverso = document.getElementById('box-anverso');
+        const boxReverso = document.getElementById('box-reverso');
+
+        const bordeCanvasOriginal = canvas.style.border;
+        const bordeAnversoOriginal = boxAnverso ? boxAnverso.style.border : "";
+        const bordeReversoOriginal = boxReverso ? boxReverso.style.border : "";
         
         document.querySelector('.btn-send').style.display = 'none';
         if (btnClearFirma) btnClearFirma.style.display = 'none';
+        if (instruccionFirma) instruccionFirma.style.display = 'none';
+        canvas.style.border = "none";
+        if (boxAnverso) boxAnverso.style.border = "none";
+        if (boxReverso) boxReverso.style.border = "none";
+
+        const restaurarEstilosCaptura = () => {
+            if (instruccionFirma) instruccionFirma.style.display = 'block';
+            canvas.style.border = bordeCanvasOriginal || "2px dashed #64748b";
+            if (boxAnverso) boxAnverso.style.border = bordeAnversoOriginal || "1px solid #16a34a";
+            if (boxReverso) boxReverso.style.border = bordeReversoOriginal || "1px solid #16a34a";
+        };
 
         html2canvas(document.getElementById('area-captura'), { 
             scale: 2, 
@@ -445,9 +532,11 @@
             backgroundColor: '#ffffff',
             windowWidth: 800
         }).then(canvasCaptura => {
+            restaurarEstilosCaptura();
+
             const enlace = document.createElement('a');
             enlace.download = `Contrato_${nombre.replace(/\s+/g, '_')}_${ci}.png`;
-            enlace.href = canvasCaptura.toDataURL("image/png", 0.90);
+            enlace.href = canvasCaptura.toDataURL("image/png", 0.95);
             enlace.click();
 
             localStorage.setItem(`contrato_firmado_${ci}`, "true");
@@ -456,13 +545,10 @@
             linkWhatsAppGlobal = `https://wa.me/${tuTelefono}`;
             
             btnWaFijo.style.display = 'block';
-            
-            setTimeout(() => {
-                mostrarPantallaCerrada();
-            }, 1000);
 
             alert("¡Contrato descargado con éxito! Haga clic en 'IR A WHATSAPP' para adjuntar la imagen.");
         }).catch(err => {
+            restaurarEstilosCaptura();
             document.querySelector('.btn-send').style.display = 'block';
             if (btnClearFirma) btnClearFirma.style.display = 'block';
             console.error(err);
