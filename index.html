@@ -288,9 +288,32 @@ o requerimiento.</p>
     let linkWhatsAppGlobal = "";
 
     const urlParams = new URLSearchParams(window.location.search);
-    const nombre = urlParams.get('nom') || "ELVIN ROCA R.";
-    const ci = urlParams.get('ci') || "123";
-    const dirRaw = urlParams.get('dir') || "SANTA CRUZ";
+
+    function leerParametro(clave) {
+        const dParam = urlParams.get('d');
+        if (dParam) {
+            try {
+                let base64 = dParam.replace(/-/g, '+').replace(/_/g, '/');
+                while (base64.length % 4) base64 += '=';
+                const binStr = atob(base64);
+                const bytes = new Uint8Array(binStr.length);
+                for (let i = 0; i < binStr.length; i++) {
+                    bytes[i] = binStr.charCodeAt(i);
+                }
+                const obj = JSON.parse(new TextDecoder().decode(bytes));
+                if (obj && obj[clave] !== undefined && obj[clave] !== null && String(obj[clave]) !== "") {
+                    return String(obj[clave]);
+                }
+            } catch (e) {
+                console.error(e);
+            }
+        }
+        return urlParams.get(clave);
+    }
+
+    const nombre = leerParametro('nom') || "ELVIN ROCA R.";
+    const ci = leerParametro('ci') || "123";
+    const dirRaw = leerParametro('dir') || "SANTA CRUZ";
     const dir = dirRaw
         .replace(/[\r\n]+/g, ' ')
         .replace(/\s*-\s*/g, ' - ')
@@ -303,19 +326,19 @@ o requerimiento.</p>
         .split(/\s*-?\s*(?:NACIONALIDAD|NACIONALIODAD|ESTADO CIVIL|DIRECCION)\s*:?/i)[0]
         .replace(/\s*-\s*$/g, '')
         .trim() || "SANTA CRUZ";
-    const moneda = urlParams.get('mon') || "Bs.";
-    const capital = urlParams.get('cap') || "5000";
-    const literal = urlParams.get('lit') || "CINCO MIL CON 00/100 BOLIVIANOS";
-    const interes = urlParams.get('int') || "2";
-    const modCuotas = urlParams.get('n') || urlParams.get('mod') || urlParams.get('cuo') || "6";
-    const cuotaVal = urlParams.get('cf') || "892.63";
-    const desembolso = urlParams.get('fD') || "2026-10-27";
-    const metodo = urlParams.get('met') || "TRANSFERENCIA";
-    const fecha1ra = urlParams.get('f1') || "2026-11-27";
-    const mora = urlParams.get('mora') || "50";
-    const tiempoToken = urlParams.get('t');
-    const tkParam = urlParams.get('tk') || '';
-    const expParam = urlParams.get('exp') || '';
+    const moneda = leerParametro('mon') || "Bs.";
+    const capital = leerParametro('cap') || "5000";
+    const literal = leerParametro('lit') || "CINCO MIL CON 00/100 BOLIVIANOS";
+    const interes = leerParametro('int') || "2";
+    const modCuotas = leerParametro('n') || leerParametro('mod') || leerParametro('cuo') || "6";
+    const cuotaVal = leerParametro('cf') || "892.63";
+    const desembolso = leerParametro('fD') || "2026-10-27";
+    const metodo = leerParametro('met') || "TRANSFERENCIA";
+    const fecha1ra = leerParametro('f1') || "2026-11-27";
+    const mora = leerParametro('mora') || "50";
+    const tiempoToken = leerParametro('t');
+    const tkParam = leerParametro('tk') || '';
+    const expParam = leerParametro('exp') || '';
     const contratoKey = `contrato_firmado_${ci}_${tkParam || expParam || tiempoToken || 'default'}`;
 
     function formatearNumeroEstricto(valor, decimales = 2) {
