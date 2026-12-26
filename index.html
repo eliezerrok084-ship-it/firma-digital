@@ -127,6 +127,17 @@
             margin-top: 0;
             display: none;
         }
+        .btn-reencuadrar {
+            display: none;
+            margin-top: 6px;
+            padding: 7px 10px;
+            font-size: 11px;
+            background: #e2e8f0;
+            color: #1e293b;
+            border: 1px solid #cbd5e1;
+            border-radius: 4px;
+            width: 100%;
+        }
 
         .firma-contenedor {
             margin-top: 25px;
@@ -208,6 +219,84 @@
             cursor: pointer;
             border: none;
         }
+
+        /* Modal de recorte interactivo (sin tocar IDs del contrato) */
+        .crop-modal-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.85);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 9999;
+            padding: 16px;
+            font-family: Arial, sans-serif;
+        }
+        .crop-modal-card {
+            background: #ffffff;
+            width: 100%;
+            max-width: 540px;
+            border-radius: 8px;
+            padding: 18px;
+            box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+        }
+        .crop-modal-title {
+            font-size: 15px;
+            font-weight: bold;
+            color: #0f172a;
+            margin: 0 0 6px 0;
+        }
+        .crop-modal-hint {
+            font-size: 12px;
+            color: #475569;
+            margin: 0 0 12px 0;
+        }
+        .crop-stage {
+            position: relative;
+            width: 100%;
+            height: 300px;
+            background: #0f172a;
+            border-radius: 6px;
+            overflow: hidden;
+            touch-action: none;
+            user-select: none;
+        }
+        #crop-canvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+            border: none;
+            border-radius: 0;
+            cursor: grab;
+        }
+        .crop-controls {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-top: 12px;
+            font-size: 12px;
+            color: #334155;
+            font-weight: bold;
+        }
+        .crop-controls input[type="range"] {
+            flex: 1;
+        }
+        .crop-actions {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-top: 14px;
+        }
+        .crop-btn-cancel {
+            background: #e2e8f0;
+            color: #334155;
+            padding: 11px;
+        }
+        .crop-btn-confirm {
+            background: #16a34a;
+            color: #ffffff;
+            padding: 11px;
+        }
     </style>
 </head>
 <body>
@@ -260,18 +349,20 @@ o requerimiento.</p>
             <div class="ci-item">
                 <div class="ci-label-fuera">C.I. Anverso</div>
                 <label class="ci-upload-box" id="box-anverso">
-                    <span class="ci-placeholder"> Subir C.I. Anverso</span>
+                    <span class="ci-placeholder"> Foto C.I. Anverso</span>
                     <input type="file" id="file-anverso" accept="image/*" capture="environment" onchange="mostrarPreview(this, 'prev-anverso', 'box-anverso')">
                     <img id="prev-anverso" class="ci-preview" crossorigin="anonymous">
                 </label>
+                <button type="button" class="btn-reencuadrar" id="btn-crop-anverso" onclick="reencuadrarCI('file-anverso', 'prev-anverso', 'box-anverso')">Reencuadrar</button>
             </div>
             <div class="ci-item">
                 <div class="ci-label-fuera">C.I. Reverso</div>
                 <label class="ci-upload-box" id="box-reverso">
-                    <span class="ci-placeholder"> Subir C.I. Reverso</span>
+                    <span class="ci-placeholder"> Foto C.I. Reverso</span>
                     <input type="file" id="file-reverso" accept="image/*" capture="environment" onchange="mostrarPreview(this, 'prev-reverso', 'box-reverso')">
                     <img id="prev-reverso" class="ci-preview" crossorigin="anonymous">
                 </label>
+                <button type="button" class="btn-reencuadrar" id="btn-crop-reverso" onclick="reencuadrarCI('file-reverso', 'prev-reverso', 'box-reverso')">Reencuadrar</button>
             </div>
         </div>
     </div>
@@ -284,6 +375,26 @@ o requerimiento.</p>
     </div>
 </div>
 
+<!-- Modal de recorte interactivo para C.I. -->
+<div class="crop-modal-backdrop" id="crop-modal">
+    <div class="crop-modal-card">
+        <div class="crop-modal-title" id="crop-modal-titulo">Encuadre su Cédula de Identidad</div>
+        <p class="crop-modal-hint">Arrastre la foto para centrar el documento dentro del marco (proporción carnet) y ajuste el zoom.</p>
+        <div class="crop-stage" id="crop-stage">
+            <canvas id="crop-canvas"></canvas>
+        </div>
+        <div class="crop-controls">
+            <span>Zoom</span>
+            <input type="range" id="crop-zoom" min="1" max="3" step="0.05" value="1">
+            <span id="crop-zoom-val">1.0x</span>
+        </div>
+        <div class="crop-actions">
+            <button type="button" class="crop-btn-cancel" id="crop-cancelar">Cancelar</button>
+            <button type="button" class="crop-btn-confirm" id="crop-confirmar">Recortar y validar</button>
+        </div>
+    </div>
+</div>
+
 <script>
     const canvas = document.getElementById('canvas-firma');
     const ctx = canvas.getContext('2d');
@@ -293,6 +404,10 @@ o requerimiento.</p>
     const estadoCI = {
         'prev-anverso': 'vacio',
         'prev-reverso': 'vacio'
+    };
+    const baseCI = {
+        'prev-anverso': null,
+        'prev-reverso': null
     };
 
     const urlParams = new URLSearchParams(window.location.search);
@@ -470,20 +585,25 @@ o requerimiento.</p>
     document.getElementById('txt-firma-nombre').innerText = nombre;
     document.getElementById('txt-firma-ci').innerText = ci;
 
+    // Umbrales calibrables tras pruebas con cédulas bolivianas
+    const UMBRAL_BRILLO_MIN = 40;
+    const UMBRAL_BRILLO_MAX = 238;
+    const UMBRAL_NITIDEZ_MIN = 4.0;
+
     function analizarCalidadImagen(canvasEl) {
         const maxAnalisis = 480;
         const escala = Math.min(1, maxAnalisis / Math.max(canvasEl.width, canvasEl.height));
-        const w = Math.max(24, Math.floor(canvasEl.width * escala * 0.75));
-        const h = Math.max(24, Math.floor(canvasEl.height * escala * 0.75));
+        const w = Math.max(24, Math.floor(canvasEl.width * escala * 0.85));
+        const h = Math.max(24, Math.floor(canvasEl.height * escala * 0.85));
 
         const cAnal = document.createElement('canvas');
         cAnal.width = w;
         cAnal.height = h;
         const ctxAnal = cAnal.getContext('2d');
-        const sx = Math.floor((canvasEl.width - canvasEl.width * 0.75) / 2);
-        const sy = Math.floor((canvasEl.height - canvasEl.height * 0.75) / 2);
-        const sw = Math.max(1, Math.floor(canvasEl.width * 0.75));
-        const sh = Math.max(1, Math.floor(canvasEl.height * 0.75));
+        const sx = Math.floor((canvasEl.width - canvasEl.width * 0.85) / 2);
+        const sy = Math.floor((canvasEl.height - canvasEl.height * 0.85) / 2);
+        const sw = Math.max(1, Math.floor(canvasEl.width * 0.85));
+        const sh = Math.max(1, Math.floor(canvasEl.height * 0.85));
         ctxAnal.drawImage(canvasEl, sx, sy, sw, sh, 0, 0, w, h);
 
         const imgData = ctxAnal.getImageData(0, 0, w, h).data;
@@ -500,10 +620,10 @@ o requerimiento.</p>
         }
 
         const brilloPromedio = sumaBrillo / totalPixeles;
-        if (brilloPromedio < 45) {
+        if (brilloPromedio < UMBRAL_BRILLO_MIN) {
             return { ok: false, motivo: "La foto está demasiado oscura. Encienda una luz o acerque el documento." };
         }
-        if (brilloPromedio > 235) {
+        if (brilloPromedio > UMBRAL_BRILLO_MAX) {
             return { ok: false, motivo: "La foto tiene reflejo blanco o flash quemado. Evite el brillo directo." };
         }
 
@@ -516,7 +636,8 @@ o requerimiento.</p>
         }
 
         const nitidez = sumaBordes / totalPixeles;
-        if (nitidez < 4.5) {
+        console.log(`[Validación C.I.] Brillo: ${brilloPromedio.toFixed(1)} | Nitidez: ${nitidez.toFixed(2)}`);
+        if (nitidez < UMBRAL_NITIDEZ_MIN) {
             return { ok: false, motivo: "La foto está borrosa o desenfocada. Mantenga firme el teléfono y enfoque bien." };
         }
 
@@ -547,10 +668,18 @@ o requerimiento.</p>
         }
     }
 
+    function actualizarBotonReencuadrar(imgId, visible) {
+        const btnId = imgId === 'prev-anverso' ? 'btn-crop-anverso' : 'btn-crop-reverso';
+        const btn = document.getElementById(btnId);
+        if (btn) btn.style.display = visible ? 'block' : 'none';
+    }
+
     function rechazarFoto(input, imgId, box, placeholder, mensaje) {
         estadoCI[imgId] = 'rechazado';
+        baseCI[imgId] = null;
+        actualizarBotonReencuadrar(imgId, false);
         alert("⚠️ Imagen rechazada:\n\n" + mensaje);
-        input.value = "";
+        if (input) input.value = "";
         const img = document.getElementById(imgId);
         if (img) {
             img.removeAttribute('src');
@@ -564,18 +693,266 @@ o requerimiento.</p>
         box.style.background = "#fef2f2";
     }
 
+    // Recorte interactivo previo a validación
+    let cropSession = null;
+
+    function abrirModalRecorte(imgOrientada, titulo) {
+        return new Promise((resolve) => {
+            const modal = document.getElementById('crop-modal');
+            const stage = document.getElementById('crop-stage');
+            const cCrop = document.getElementById('crop-canvas');
+            const ctxCrop = cCrop.getContext('2d');
+            const zoomInput = document.getElementById('crop-zoom');
+            const zoomVal = document.getElementById('crop-zoom-val');
+            const btnCancel = document.getElementById('crop-cancelar');
+            const btnConfirm = document.getElementById('crop-confirmar');
+
+            document.getElementById('crop-modal-titulo').innerText = titulo;
+            modal.style.display = 'flex';
+
+            const rect = stage.getBoundingClientRect();
+            const dpr = Math.min(2, window.devicePixelRatio || 1);
+            cCrop.width = Math.max(1, Math.round(rect.width * dpr));
+            cCrop.height = Math.max(1, Math.round(rect.height * dpr));
+            ctxCrop.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+            const viewW = rect.width;
+            const viewH = rect.height;
+            // Proporción carnet 8.5 x 5.4 cm (~1.574:1)
+            const aspect = 8.5 / 5.4;
+            let frameW = viewW * 0.86;
+            let frameH = frameW / aspect;
+            if (frameH > viewH * 0.78) {
+                frameH = viewH * 0.78;
+                frameW = frameH * aspect;
+            }
+            const frameX = (viewW - frameW) / 2;
+            const frameY = (viewH - frameH) / 2;
+
+            const baseScale = Math.max(frameW / imgOrientada.width, frameH / imgOrientada.height);
+            let zoom = 1;
+            let offsetX = 0;
+            let offsetY = 0;
+            let dragging = false;
+            let lastX = 0;
+            let lastY = 0;
+
+            zoomInput.value = "1";
+            zoomVal.innerText = "1.0x";
+
+            function clampOffsets() {
+                const drawW = imgOrientada.width * baseScale * zoom;
+                const drawH = imgOrientada.height * baseScale * zoom;
+                const maxX = Math.max(0, (drawW - frameW) / 2);
+                const maxY = Math.max(0, (drawH - frameH) / 2);
+                offsetX = Math.max(-maxX, Math.min(maxX, offsetX));
+                offsetY = Math.max(-maxY, Math.min(maxY, offsetY));
+            }
+
+            function renderCrop() {
+                clampOffsets();
+                ctxCrop.clearRect(0, 0, viewW, viewH);
+                const drawW = imgOrientada.width * baseScale * zoom;
+                const drawH = imgOrientada.height * baseScale * zoom;
+                const drawX = viewW / 2 + offsetX - drawW / 2;
+                const drawY = viewH / 2 + offsetY - drawH / 2;
+
+                ctxCrop.drawImage(imgOrientada, drawX, drawY, drawW, drawH);
+
+                // Máscara oscura exterior
+                ctxCrop.fillStyle = "rgba(15, 23, 42, 0.62)";
+                ctxCrop.fillRect(0, 0, viewW, frameY);
+                ctxCrop.fillRect(0, frameY + frameH, viewW, viewH - (frameY + frameH));
+                ctxCrop.fillRect(0, frameY, frameX, frameH);
+                ctxCrop.fillRect(frameX + frameW, frameY, viewW - (frameX + frameW), frameH);
+
+                // Borde del marco
+                ctxCrop.strokeStyle = "#22c55e";
+                ctxCrop.lineWidth = 2.5;
+                ctxCrop.strokeRect(frameX, frameY, frameW, frameH);
+            }
+
+            function onZoom() {
+                zoom = parseFloat(zoomInput.value) || 1;
+                zoomVal.innerText = zoom.toFixed(1) + "x";
+                renderCrop();
+            }
+
+            function getPt(e) {
+                const r = cCrop.getBoundingClientRect();
+                const t = e.touches && e.touches[0] ? e.touches[0] : e;
+                return { x: t.clientX - r.left, y: t.clientY - r.top };
+            }
+
+            function onDown(e) {
+                dragging = true;
+                const p = getPt(e);
+                lastX = p.x;
+                lastY = p.y;
+            }
+            function onMove(e) {
+                if (!dragging) return;
+                e.preventDefault();
+                const p = getPt(e);
+                offsetX += p.x - lastX;
+                offsetY += p.y - lastY;
+                lastX = p.x;
+                lastY = p.y;
+                renderCrop();
+            }
+            function onUp() { dragging = false; }
+
+            function cleanup(resultCanvas) {
+                zoomInput.removeEventListener('input', onZoom);
+                cCrop.removeEventListener('mousedown', onDown);
+                window.removeEventListener('mousemove', onMove);
+                window.removeEventListener('mouseup', onUp);
+                cCrop.removeEventListener('touchstart', onDown);
+                window.removeEventListener('touchmove', onMove);
+                window.removeEventListener('touchend', onUp);
+                btnCancel.removeEventListener('click', onCancel);
+                btnConfirm.removeEventListener('click', onConfirm);
+                modal.style.display = 'none';
+                cropSession = null;
+                resolve(resultCanvas);
+            }
+
+            function onCancel() { cleanup(null); }
+
+            function onConfirm() {
+                const outW = 1200;
+                const outH = Math.round(outW / aspect);
+                const outCanvas = document.createElement('canvas');
+                outCanvas.width = outW;
+                outCanvas.height = outH;
+                const outCtx = outCanvas.getContext('2d');
+
+                const drawW = imgOrientada.width * baseScale * zoom;
+                const drawH = imgOrientada.height * baseScale * zoom;
+                const drawX = viewW / 2 + offsetX - drawW / 2;
+                const drawY = viewH / 2 + offsetY - drawH / 2;
+
+                const sx = ((frameX - drawX) / drawW) * imgOrientada.width;
+                const sy = ((frameY - drawY) / drawH) * imgOrientada.height;
+                const sw = (frameW / drawW) * imgOrientada.width;
+                const sh = (frameH / drawH) * imgOrientada.height;
+
+                // Filtro suave de escáner (conserva rostro y sellos)
+                outCtx.filter = "contrast(1.08) brightness(1.03)";
+                outCtx.drawImage(imgOrientada, sx, sy, sw, sh, 0, 0, outW, outH);
+                outCtx.filter = "none";
+
+                cleanup(outCanvas);
+            }
+
+            zoomInput.addEventListener('input', onZoom);
+            cCrop.addEventListener('mousedown', onDown);
+            window.addEventListener('mousemove', onMove);
+            window.addEventListener('mouseup', onUp);
+            cCrop.addEventListener('touchstart', onDown, { passive: false });
+            window.addEventListener('touchmove', onMove, { passive: false });
+            window.addEventListener('touchend', onUp);
+            btnCancel.addEventListener('click', onCancel);
+            btnConfirm.addEventListener('click', onConfirm);
+
+            cropSession = { cleanup };
+            renderCrop();
+        });
+    }
+
+    async function procesarYValidarRecorte(baseCanvas, input, imgId, boxId, esReencuadre = false) {
+        const box = document.getElementById(boxId);
+        const placeholder = box.querySelector('.ci-placeholder');
+        const img = document.getElementById(imgId);
+        const esAnverso = imgId === 'prev-anverso';
+        const estadoPrevio = estadoCI[imgId];
+
+        estadoCI[imgId] = 'analizando';
+        if (placeholder) {
+            placeholder.innerHTML = '<i class="fas fa-crop-simple"></i> Encuadre el C.I...';
+        }
+
+        const canvasComp = await abrirModalRecorte(
+            baseCanvas,
+            esAnverso ? "Encuadre C.I. Anverso" : "Encuadre C.I. Reverso"
+        );
+
+        if (!canvasComp) {
+            if (esReencuadre && estadoPrevio === 'valido' && img.getAttribute('src')) {
+                estadoCI[imgId] = 'valido';
+                box.style.border = "1px solid #16a34a";
+                box.style.background = "#f0fdf4";
+                actualizarBotonReencuadrar(imgId, true);
+                return;
+            }
+            rechazarFoto(input, imgId, box, placeholder, "Recorte cancelado. Vuelva a tomar o seleccionar la foto.");
+            return;
+        }
+
+        if (placeholder) {
+            placeholder.style.display = 'block';
+            placeholder.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Analizando nitidez y rostro...';
+        }
+
+        const calidad = analizarCalidadImagen(canvasComp);
+        if (!calidad.ok) {
+            if (esReencuadre && estadoPrevio === 'valido' && img.getAttribute('src')) {
+                estadoCI[imgId] = 'valido';
+                box.style.border = "1px solid #16a34a";
+                box.style.background = "#f0fdf4";
+                actualizarBotonReencuadrar(imgId, true);
+                alert("⚠️ Reencuadre rechazado:\n\n" + calidad.motivo + "\n\nSe conservó su foto anterior válida.");
+                return;
+            }
+            rechazarFoto(input, imgId, box, placeholder, calidad.motivo);
+            return;
+        }
+
+        if (esAnverso) {
+            const resRostro = await detectarRostroConTimeout(canvasComp, 1500);
+            if (resRostro.estado === 'ok' && Array.isArray(resRostro.rostros) && resRostro.rostros.length === 0) {
+                if (esReencuadre && estadoPrevio === 'valido' && img.getAttribute('src')) {
+                    estadoCI[imgId] = 'valido';
+                    box.style.border = "1px solid #16a34a";
+                    box.style.background = "#f0fdf4";
+                    actualizarBotonReencuadrar(imgId, true);
+                    alert("⚠️ Reencuadre rechazado:\n\nNo se detecta el rostro en el C.I. Anverso.\n\nSe conservó su foto anterior válida.");
+                    return;
+                }
+                rechazarFoto(input, imgId, box, placeholder, "No se detecta el rostro en el C.I. Anverso. Encuadre mejor sin reflejos.");
+                return;
+            }
+        }
+
+        const imagenFinal = canvasComp.toDataURL('image/jpeg', 0.90);
+        img.crossOrigin = "anonymous";
+        img.src = imagenFinal;
+        img.style.display = 'block';
+        if (placeholder) placeholder.style.display = 'none';
+        box.style.border = "1px solid #16a34a";
+        box.style.background = "#f0fdf4";
+        estadoCI[imgId] = 'valido';
+        actualizarBotonReencuadrar(imgId, true);
+    }
+
+    async function reencuadrarCI(inputId, imgId, boxId) {
+        if (estadoCI[imgId] !== 'valido' || !baseCI[imgId]) return;
+        const input = document.getElementById(inputId);
+        await procesarYValidarRecorte(baseCI[imgId], input, imgId, boxId, true);
+    }
+
     async function mostrarPreview(input, imgId, boxId) {
         if (!input.files || !input.files[0]) return;
 
         const box = document.getElementById(boxId);
         const placeholder = box.querySelector('.ci-placeholder');
         const img = document.getElementById(imgId);
-        const esAnverso = imgId === 'prev-anverso';
 
         estadoCI[imgId] = 'analizando';
+        actualizarBotonReencuadrar(imgId, false);
         if (placeholder) {
             placeholder.style.display = 'block';
-            placeholder.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Analizando nitidez y rostro...';
+            placeholder.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Preparando recorte...';
         }
         img.style.display = 'none';
         box.style.border = "2px dashed #2563eb";
@@ -593,58 +970,35 @@ o requerimiento.</p>
             imgTemp.src = e.target.result;
             imgTemp.onload = async function() {
                 try {
-                    if (Math.max(imgTemp.width, imgTemp.height) < 700) {
+                    if (Math.max(imgTemp.width, imgTemp.height) < 600) {
                         rechazarFoto(input, imgId, box, placeholder, "Resolución muy baja. Acerque más la cámara al C.I.");
                         return;
                     }
 
-                    const canvasComp = document.createElement('canvas');
-                    const ctxComp = canvasComp.getContext('2d');
+                    // Orientar a horizontal si viene vertical
+                    const baseCanvas = document.createElement('canvas');
+                    const baseCtx = baseCanvas.getContext('2d');
                     let ancho = imgTemp.width;
                     let alto = imgTemp.height;
-                    const maxTam = 1400;
-
+                    const maxTam = 1600;
                     const rotar = alto > ancho;
                     if (rotar) [ancho, alto] = [alto, ancho];
-
                     if (ancho > maxTam) {
                         alto = Math.round(alto * (maxTam / ancho));
                         ancho = maxTam;
                     }
-
-                    canvasComp.width = ancho;
-                    canvasComp.height = alto;
-
+                    baseCanvas.width = ancho;
+                    baseCanvas.height = alto;
                     if (rotar) {
-                        ctxComp.translate(ancho / 2, alto / 2);
-                        ctxComp.rotate(-Math.PI / 2);
-                        ctxComp.drawImage(imgTemp, -alto / 2, -ancho / 2, alto, ancho);
+                        baseCtx.translate(ancho / 2, alto / 2);
+                        baseCtx.rotate(-Math.PI / 2);
+                        baseCtx.drawImage(imgTemp, -alto / 2, -ancho / 2, alto, ancho);
                     } else {
-                        ctxComp.drawImage(imgTemp, 0, 0, ancho, alto);
+                        baseCtx.drawImage(imgTemp, 0, 0, ancho, alto);
                     }
 
-                    const calidad = analizarCalidadImagen(canvasComp);
-                    if (!calidad.ok) {
-                        rechazarFoto(input, imgId, box, placeholder, calidad.motivo);
-                        return;
-                    }
-
-                    if (esAnverso) {
-                        const resRostro = await detectarRostroConTimeout(canvasComp, 1500);
-                        if (resRostro.estado === 'ok' && Array.isArray(resRostro.rostros) && resRostro.rostros.length === 0) {
-                            rechazarFoto(input, imgId, box, placeholder, "No se detecta el rostro en el C.I. Anverso. Encuadre mejor sin reflejos.");
-                            return;
-                        }
-                    }
-
-                    const imagenFinal = canvasComp.toDataURL('image/jpeg', 0.90);
-                    img.crossOrigin = "anonymous";
-                    img.src = imagenFinal;
-                    img.style.display = 'block';
-                    if (placeholder) placeholder.style.display = 'none';
-                    box.style.border = "1px solid #16a34a";
-                    box.style.background = "#f0fdf4";
-                    estadoCI[imgId] = 'valido';
+                    baseCI[imgId] = baseCanvas;
+                    await procesarYValidarRecorte(baseCanvas, input, imgId, boxId, false);
                 } catch (err) {
                     console.error(err);
                     rechazarFoto(input, imgId, box, placeholder, "Error al procesar la imagen del C.I. Intente nuevamente.");
@@ -724,6 +1078,7 @@ o requerimiento.</p>
         document.querySelector('.btn-send').style.display = 'none';
         if (btnClearFirma) btnClearFirma.style.display = 'none';
         if (instruccionFirma) instruccionFirma.style.display = 'none';
+        document.querySelectorAll('.btn-reencuadrar').forEach(b => b.style.display = 'none');
         canvas.style.border = "none";
         if (boxAnverso) boxAnverso.style.border = "none";
         if (boxReverso) boxReverso.style.border = "none";
@@ -733,6 +1088,8 @@ o requerimiento.</p>
             canvas.style.border = bordeCanvasOriginal || "2px dashed #64748b";
             if (boxAnverso) boxAnverso.style.border = bordeAnversoOriginal || "1px solid #16a34a";
             if (boxReverso) boxReverso.style.border = bordeReversoOriginal || "1px solid #16a34a";
+            if (estadoCI['prev-anverso'] === 'valido') actualizarBotonReencuadrar('prev-anverso', true);
+            if (estadoCI['prev-reverso'] === 'valido') actualizarBotonReencuadrar('prev-reverso', true);
         };
 
         html2canvas(document.getElementById('area-captura'), { 
