@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Contrato de Préstamo</title>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <style>
         * { box-sizing: border-box; }
@@ -105,19 +106,23 @@
             color: #475569;
             font-weight: bold;
             font-family: Arial, sans-serif;
-            min-height: 165px;
+            height: 175px;
             display: flex;
             flex-direction: column;
             justify-content: center;
             align-items: center;
+            overflow: hidden;
         }
         .ci-upload-box input { display: none; }
         .ci-placeholder {
             display: block;
+            line-height: 1.35;
         }
         .ci-preview {
-            width: 100%;
-            height: 150px;
+            width: auto !important;
+            height: auto !important;
+            max-width: 100%;
+            max-height: 155px;
             object-fit: contain;
             border-radius: 3px;
             margin-top: 0;
@@ -286,6 +291,10 @@ o requerimiento.</p>
     let dibujando = false;
     let hayFirma = false;
     let linkWhatsAppGlobal = "";
+    const estadoCI = {
+        'prev-anverso': 'vacio',
+        'prev-reverso': 'vacio'
+    };
 
     const urlParams = new URLSearchParams(window.location.search);
 
@@ -437,7 +446,9 @@ o requerimiento.</p>
 
         if (firmaPrevia) {
             firmaPrevia.onload = function() {
-                ctx.drawImage(firmaPrevia, 0, 0, rect.width, rect.height);
+                ctx.setTransform(1, 0, 0, 1, 0, 0);
+                ctx.drawImage(firmaPrevia, 0, 0, canvas.width, canvas.height);
+                ctx.scale(2, 2);
             };
         }
     }
@@ -460,48 +471,168 @@ o requerimiento.</p>
     document.getElementById('txt-firma-nombre').innerText = nombre;
     document.getElementById('txt-firma-ci').innerText = ci;
 
-    function mostrarPreview(input, imgId, boxId) {
-        if (input.files && input.files[0]) {
-            const reader = new FileReader();
-            reader.onload = function(e) {
-                const imgTemp = new Image();
-                imgTemp.src = e.target.result;
-                imgTemp.onload = function() {
-                    const canvasComp = document.createElement('canvas');
-                    const ctxComp = canvasComp.getContext('2d');
-                    
-                    let ancho = imgTemp.width;
-                    let alto = imgTemp.height;
-                    const maxTam = 1500;
+    function analizarCalidadImagen(canvasEl) {
+        const ctxComp = canvasEl.getContext('2d');
+        const w = Math.floor(canvasEl.width * 0.75);
+        const h = Math.floor(canvasEl.height * 0.75);
+        const x = Math.floor((canvasEl.width - w) / 2);
+        const y = Math.floor((canvasEl.height - h) / 2);
+        const imgData = ctxComp.getImageData(x, y, Math.max(1, w), Math.max(1, h)).data;
 
-                    if (ancho > alto && ancho > maxTam) {
-                        alto *= maxTam / ancho;
-                        ancho = maxTam;
-                    } else if (alto > maxTam) {
-                        ancho *= maxTam / alto;
-                        alto = maxTam;
-                    }
+        let sumaBrillo = 0;
+        let sumaBordes = 0;
+        const totalPixeles = Math.max(1, w * h);
+        const grises = new Float32Array(totalPixeles);
 
-                    canvasComp.width = ancho;
-                    canvasComp.height = alto;
-                    ctxComp.drawImage(imgTemp, 0, 0, ancho, alto);
-
-                    const imagenComprimida = canvasComp.toDataURL('image/jpeg', 0.90);
-
-                    const img = document.getElementById(imgId);
-                    img.crossOrigin = "anonymous";
-                    img.src = imagenComprimida;
-                    img.style.display = 'block';
-                    
-                    const box = document.getElementById(boxId);
-                    const placeholder = box.querySelector('.ci-placeholder');
-                    if (placeholder) placeholder.style.display = 'none';
-                    box.style.border = "1px solid #16a34a";
-                    box.style.background = "#f0fdf4";
-                }
-            }
-            reader.readAsDataURL(input.files[0]);
+        for (let i = 0, p = 0; i < imgData.length; i += 4, p++) {
+            const g = 0.299 * imgData[i] + 0.587 * imgData[i + 1] + 0.114 * imgData[i + 2];
+            grises[p] = g;
+            sumaBrillo += g;
         }
+
+        const brilloPromedio = sumaBrillo / totalPixeles;
+        if (brilloPromedio < 45) {
+            return { ok: false, motivo: "La foto está demasiado oscura. Encienda una luz o acerque el documento." };
+        }
+        if (brilloPromedio > 235) {
+            return { ok: false, motivo: "La foto tiene reflejo blanco o flash quemado. Evite el brillo directo." };
+        }
+
+        for (let row = 1; row < h - 1; row++) {
+            for (let col = 1; col < w - 1; col++) {
+                const idx = row * w + col;
+                const lap = Math.abs(4 * grises[idx] - grises[idx - 1] - grises[idx + 1] - grises[idx - w] - grises[idx + w]);
+                sumaBordes += lap;
+            }
+        }
+
+        const nitidez = sumaBordes / totalPixeles;
+        if (nitidez < 4.5) {
+            return { ok: false, motivo: "La foto está borrosa o desenfocada. Mantenga firme el teléfono y enfoque bien." };
+        }
+
+        return { ok: true };
+    }
+
+    function rechazarFoto(input, imgId, box, placeholder, mensaje) {
+        estadoCI[imgId] = 'rechazado';
+        alert("⚠️ Imagen rechazada:\n\n" + mensaje);
+        input.value = "";
+        const img = document.getElementById(imgId);
+        if (img) {
+            img.removeAttribute('src');
+            img.style.display = 'none';
+        }
+        if (placeholder) {
+            placeholder.style.display = 'block';
+            placeholder.innerHTML = '❌ Foto rechazada. Toque para volver a intentar';
+        }
+        box.style.border = "2px dashed #dc2626";
+        box.style.background = "#fef2f2";
+    }
+
+    async function mostrarPreview(input, imgId, boxId) {
+        if (!input.files || !input.files[0]) return;
+
+        const box = document.getElementById(boxId);
+        const placeholder = box.querySelector('.ci-placeholder');
+        const img = document.getElementById(imgId);
+        const esAnverso = imgId === 'prev-anverso';
+
+        estadoCI[imgId] = 'analizando';
+        if (placeholder) {
+            placeholder.style.display = 'block';
+            placeholder.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Analizando nitidez y datos...';
+        }
+        img.style.display = 'none';
+        box.style.border = "2px dashed #2563eb";
+        box.style.background = "#eff6ff";
+
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            const imgTemp = new Image();
+            imgTemp.src = e.target.result;
+            imgTemp.onload = async function() {
+                if (Math.max(imgTemp.width, imgTemp.height) < 700) {
+                    rechazarFoto(input, imgId, box, placeholder, "Resolución muy baja. Acerque más la cámara al C.I.");
+                    return;
+                }
+
+                const canvasComp = document.createElement('canvas');
+                const ctxComp = canvasComp.getContext('2d');
+                let ancho = imgTemp.width;
+                let alto = imgTemp.height;
+                const maxTam = 1400;
+
+                const rotar = alto > ancho;
+                if (rotar) [ancho, alto] = [alto, ancho];
+
+                if (ancho > maxTam) {
+                    alto = Math.round(alto * (maxTam / ancho));
+                    ancho = maxTam;
+                }
+
+                canvasComp.width = ancho;
+                canvasComp.height = alto;
+
+                if (rotar) {
+                    ctxComp.translate(ancho / 2, alto / 2);
+                    ctxComp.rotate(-Math.PI / 2);
+                    ctxComp.drawImage(imgTemp, -alto / 2, -ancho / 2, alto, ancho);
+                } else {
+                    ctxComp.drawImage(imgTemp, 0, 0, ancho, alto);
+                }
+
+                const calidad = analizarCalidadImagen(canvasComp);
+                if (!calidad.ok) {
+                    rechazarFoto(input, imgId, box, placeholder, calidad.motivo);
+                    return;
+                }
+
+                if (esAnverso && 'FaceDetector' in window) {
+                    try {
+                        const faceDetector = new FaceDetector({ fastMode: true, maxDetectedFaces: 2 });
+                        const rostros = await faceDetector.detect(canvasComp);
+                        if (rostros.length === 0) {
+                            rechazarFoto(input, imgId, box, placeholder, "No se detecta el rostro en el C.I. Anverso. Encuadre mejor sin reflejos.");
+                            return;
+                        }
+                    } catch (err) {
+                        console.warn("FaceDetector no disponible en este dispositivo:", err);
+                    }
+                }
+
+                if (typeof Tesseract !== 'undefined' && navigator.onLine) {
+                    try {
+                        const { data: { text } } = await Tesseract.recognize(canvasComp, 'spa');
+                        const textoLimpio = (text || '').replace(/\s+/g, ' ').trim();
+                        const soloNumeros = (text || '').replace(/\D/g, '');
+                        const ciLimpio = ci.replace(/\D/g, '');
+
+                        if (textoLimpio.length < 20) {
+                            rechazarFoto(input, imgId, box, placeholder, "No se aprecia texto legible en el documento. Tome la foto con mejor enfoque.");
+                            return;
+                        }
+                        if (esAnverso && ciLimpio.length >= 5 && !soloNumeros.includes(ciLimpio)) {
+                            rechazarFoto(input, imgId, box, placeholder, `No se distingue el número de C.I. (${ci}) en el anverso. Verifique que esté nítido.`);
+                            return;
+                        }
+                    } catch (ocrErr) {
+                        console.warn("OCR no disponible o falló, se mantiene filtro de calidad:", ocrErr);
+                    }
+                }
+
+                const imagenFinal = canvasComp.toDataURL('image/jpeg', 0.90);
+                img.crossOrigin = "anonymous";
+                img.src = imagenFinal;
+                img.style.display = 'block';
+                if (placeholder) placeholder.style.display = 'none';
+                box.style.border = "1px solid #16a34a";
+                box.style.background = "#f0fdf4";
+                estadoCI[imgId] = 'valido';
+            };
+        };
+        reader.readAsDataURL(input.files[0]);
     }
 
     function obtenerPos(e) {
@@ -548,11 +679,15 @@ o requerimiento.</p>
             return alert("Por favor, realice su firma digital antes de enviar.");
         }
 
+        if (estadoCI['prev-anverso'] === 'analizando' || estadoCI['prev-reverso'] === 'analizando') {
+            return alert("Espere a que termine el análisis de las fotografías del C.I. antes de enviar.");
+        }
+
         const fileAnverso = document.getElementById('file-anverso').files[0];
         const fileReverso = document.getElementById('file-reverso').files[0];
 
-        if (!fileAnverso || !fileReverso) {
-            return alert("Por favor, suba obligatoriamente ambas fotografías de su Cédula de Identidad (Anverso y Reverso) para continuar.");
+        if (!fileAnverso || !fileReverso || estadoCI['prev-anverso'] !== 'valido' || estadoCI['prev-reverso'] !== 'valido') {
+            return alert("Por favor, suba ambas fotografías de su C.I. (Anverso y Reverso) con nitidez y datos legibles para continuar.");
         }
 
         document.getElementById('footer-suscripcion').innerText = obtenerFechaHoraSuscripcion();
@@ -584,7 +719,6 @@ o requerimiento.</p>
         html2canvas(document.getElementById('area-captura'), { 
             scale: 2, 
             useCORS: true, 
-            allowTaint: true,
             backgroundColor: '#ffffff',
             windowWidth: 800
         }).then(canvasCaptura => {
