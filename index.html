@@ -997,18 +997,28 @@ o requerimiento.</p>
 
         if (esAnverso) {
             const resRostro = await detectarRostroConTimeout(canvasComp, 1500);
-            if (resRostro.estado === 'ok' && Array.isArray(resRostro.rostros) && resRostro.rostros.length === 0) {
-                if (esReencuadre && estadoPrevio === 'valido' && img.getAttribute('src')) {
-                    estadoCI[imgId] = 'valido';
-                    recortadoCI[imgId] = true;
-                    box.style.border = "1px solid #16a34a";
-                    box.style.background = "#f0fdf4";
-                    actualizarBotonReencuadrar(imgId, true);
-                    alert("⚠️ Reencuadre rechazado:\n\nNo se detecta el rostro en el C.I. Anverso.\n\nSe conservó su foto anterior válida.");
+            if (resRostro.estado === 'ok' && Array.isArray(resRostro.rostros)) {
+                if (resRostro.rostros.length === 0) {
+                    if (esReencuadre && estadoPrevio === 'valido' && img.getAttribute('src')) {
+                        estadoCI[imgId] = 'valido';
+                        recortadoCI[imgId] = true;
+                        box.style.border = "1px solid #16a34a";
+                        box.style.background = "#f0fdf4";
+                        actualizarBotonReencuadrar(imgId, true);
+                        alert("⚠️ Reencuadre rechazado:\n\nNo se detecta el rostro en el C.I. Anverso.\n\nSe conservó su foto anterior válida.");
+                        return;
+                    }
+                    rechazarFoto(input, imgId, box, placeholder, "No se detecta el rostro en el C.I. Anverso. Encuadre mejor sin reflejos.");
                     return;
                 }
-                rechazarFoto(input, imgId, box, placeholder, "No se detecta el rostro en el C.I. Anverso. Encuadre mejor sin reflejos.");
-                return;
+
+                // Candado 1 en modo aviso suave (no bloquea el envío)
+                const rostroPrincipal = resRostro.rostros[0].boundingBox;
+                const ratioAlturaRostro = rostroPrincipal.height / canvasComp.height;
+                console.log(`[Validación C.I.] Proporción altura rostro: ${(ratioAlturaRostro * 100).toFixed(1)}%`);
+                if (ratioAlturaRostro < 0.10) {
+                    alert("Aviso: el documento se ve muy lejos. Si puede, acerque el zoom hasta que el C.I. llene todo el recuadro verde antes de enviar.");
+                }
             }
         }
 
