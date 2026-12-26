@@ -5,7 +5,6 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Contrato de Préstamo</title>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <style>
         * { box-sizing: border-box; }
@@ -262,7 +261,7 @@ o requerimiento.</p>
                 <div class="ci-label-fuera">C.I. Anverso</div>
                 <label class="ci-upload-box" id="box-anverso">
                     <span class="ci-placeholder"> Subir C.I. Anverso</span>
-                    <input type="file" id="file-anverso" accept="image/*" onchange="mostrarPreview(this, 'prev-anverso', 'box-anverso')">
+                    <input type="file" id="file-anverso" accept="image/*" capture="environment" onchange="mostrarPreview(this, 'prev-anverso', 'box-anverso')">
                     <img id="prev-anverso" class="ci-preview" crossorigin="anonymous">
                 </label>
             </div>
@@ -270,7 +269,7 @@ o requerimiento.</p>
                 <div class="ci-label-fuera">C.I. Reverso</div>
                 <label class="ci-upload-box" id="box-reverso">
                     <span class="ci-placeholder"> Subir C.I. Reverso</span>
-                    <input type="file" id="file-reverso" accept="image/*" onchange="mostrarPreview(this, 'prev-reverso', 'box-reverso')">
+                    <input type="file" id="file-reverso" accept="image/*" capture="environment" onchange="mostrarPreview(this, 'prev-reverso', 'box-reverso')">
                     <img id="prev-reverso" class="ci-preview" crossorigin="anonymous">
                 </label>
             </div>
@@ -472,16 +471,26 @@ o requerimiento.</p>
     document.getElementById('txt-firma-ci').innerText = ci;
 
     function analizarCalidadImagen(canvasEl) {
-        const ctxComp = canvasEl.getContext('2d');
-        const w = Math.floor(canvasEl.width * 0.75);
-        const h = Math.floor(canvasEl.height * 0.75);
-        const x = Math.floor((canvasEl.width - w) / 2);
-        const y = Math.floor((canvasEl.height - h) / 2);
-        const imgData = ctxComp.getImageData(x, y, Math.max(1, w), Math.max(1, h)).data;
+        const maxAnalisis = 480;
+        const escala = Math.min(1, maxAnalisis / Math.max(canvasEl.width, canvasEl.height));
+        const w = Math.max(24, Math.floor(canvasEl.width * escala * 0.75));
+        const h = Math.max(24, Math.floor(canvasEl.height * escala * 0.75));
+
+        const cAnal = document.createElement('canvas');
+        cAnal.width = w;
+        cAnal.height = h;
+        const ctxAnal = cAnal.getContext('2d');
+        const sx = Math.floor((canvasEl.width - canvasEl.width * 0.75) / 2);
+        const sy = Math.floor((canvasEl.height - canvasEl.height * 0.75) / 2);
+        const sw = Math.max(1, Math.floor(canvasEl.width * 0.75));
+        const sh = Math.max(1, Math.floor(canvasEl.height * 0.75));
+        ctxAnal.drawImage(canvasEl, sx, sy, sw, sh, 0, 0, w, h);
+
+        const imgData = ctxAnal.getImageData(0, 0, w, h).data;
 
         let sumaBrillo = 0;
         let sumaBordes = 0;
-        const totalPixeles = Math.max(1, w * h);
+        const totalPixeles = w * h;
         const grises = new Float32Array(totalPixeles);
 
         for (let i = 0, p = 0; i < imgData.length; i += 4, p++) {
@@ -514,6 +523,30 @@ o requerimiento.</p>
         return { ok: true };
     }
 
+    async function detectarRostroConTimeout(canvasEl, timeoutMs = 1500) {
+        if (!('FaceDetector' in window)) {
+            return { estado: 'no_soportado', rostros: null };
+        }
+        let timerId = null;
+        try {
+            const faceDetector = new FaceDetector({ fastMode: true, maxDetectedFaces: 2 });
+            const deteccion = faceDetector.detect(canvasEl);
+            const timeout = new Promise((resolve) => {
+                timerId = setTimeout(() => resolve({ estado: 'timeout', rostros: null }), timeoutMs);
+            });
+            const resultado = await Promise.race([
+                deteccion.then((rostros) => ({ estado: 'ok', rostros })),
+                timeout
+            ]);
+            return resultado;
+        } catch (err) {
+            console.warn("FaceDetector error:", err);
+            return { estado: 'error', rostros: null };
+        } finally {
+            if (timerId) clearTimeout(timerId);
+        }
+    }
+
     function rechazarFoto(input, imgId, box, placeholder, mensaje) {
         estadoCI[imgId] = 'rechazado';
         alert("⚠️ Imagen rechazada:\n\n" + mensaje);
@@ -542,94 +575,80 @@ o requerimiento.</p>
         estadoCI[imgId] = 'analizando';
         if (placeholder) {
             placeholder.style.display = 'block';
-            placeholder.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Analizando nitidez y datos...';
+            placeholder.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Analizando nitidez y rostro...';
         }
         img.style.display = 'none';
         box.style.border = "2px dashed #2563eb";
         box.style.background = "#eff6ff";
 
         const reader = new FileReader();
+        reader.onerror = function() {
+            rechazarFoto(input, imgId, box, placeholder, "No se pudo leer el archivo seleccionado (formato no soportado o dañado).");
+        };
         reader.onload = function(e) {
             const imgTemp = new Image();
+            imgTemp.onerror = function() {
+                rechazarFoto(input, imgId, box, placeholder, "La imagen está corrupta o el formato no es compatible con el navegador.");
+            };
             imgTemp.src = e.target.result;
             imgTemp.onload = async function() {
-                if (Math.max(imgTemp.width, imgTemp.height) < 700) {
-                    rechazarFoto(input, imgId, box, placeholder, "Resolución muy baja. Acerque más la cámara al C.I.");
-                    return;
-                }
+                try {
+                    if (Math.max(imgTemp.width, imgTemp.height) < 700) {
+                        rechazarFoto(input, imgId, box, placeholder, "Resolución muy baja. Acerque más la cámara al C.I.");
+                        return;
+                    }
 
-                const canvasComp = document.createElement('canvas');
-                const ctxComp = canvasComp.getContext('2d');
-                let ancho = imgTemp.width;
-                let alto = imgTemp.height;
-                const maxTam = 1400;
+                    const canvasComp = document.createElement('canvas');
+                    const ctxComp = canvasComp.getContext('2d');
+                    let ancho = imgTemp.width;
+                    let alto = imgTemp.height;
+                    const maxTam = 1400;
 
-                const rotar = alto > ancho;
-                if (rotar) [ancho, alto] = [alto, ancho];
+                    const rotar = alto > ancho;
+                    if (rotar) [ancho, alto] = [alto, ancho];
 
-                if (ancho > maxTam) {
-                    alto = Math.round(alto * (maxTam / ancho));
-                    ancho = maxTam;
-                }
+                    if (ancho > maxTam) {
+                        alto = Math.round(alto * (maxTam / ancho));
+                        ancho = maxTam;
+                    }
 
-                canvasComp.width = ancho;
-                canvasComp.height = alto;
+                    canvasComp.width = ancho;
+                    canvasComp.height = alto;
 
-                if (rotar) {
-                    ctxComp.translate(ancho / 2, alto / 2);
-                    ctxComp.rotate(-Math.PI / 2);
-                    ctxComp.drawImage(imgTemp, -alto / 2, -ancho / 2, alto, ancho);
-                } else {
-                    ctxComp.drawImage(imgTemp, 0, 0, ancho, alto);
-                }
+                    if (rotar) {
+                        ctxComp.translate(ancho / 2, alto / 2);
+                        ctxComp.rotate(-Math.PI / 2);
+                        ctxComp.drawImage(imgTemp, -alto / 2, -ancho / 2, alto, ancho);
+                    } else {
+                        ctxComp.drawImage(imgTemp, 0, 0, ancho, alto);
+                    }
 
-                const calidad = analizarCalidadImagen(canvasComp);
-                if (!calidad.ok) {
-                    rechazarFoto(input, imgId, box, placeholder, calidad.motivo);
-                    return;
-                }
+                    const calidad = analizarCalidadImagen(canvasComp);
+                    if (!calidad.ok) {
+                        rechazarFoto(input, imgId, box, placeholder, calidad.motivo);
+                        return;
+                    }
 
-                if (esAnverso && 'FaceDetector' in window) {
-                    try {
-                        const faceDetector = new FaceDetector({ fastMode: true, maxDetectedFaces: 2 });
-                        const rostros = await faceDetector.detect(canvasComp);
-                        if (rostros.length === 0) {
+                    if (esAnverso) {
+                        const resRostro = await detectarRostroConTimeout(canvasComp, 1500);
+                        if (resRostro.estado === 'ok' && Array.isArray(resRostro.rostros) && resRostro.rostros.length === 0) {
                             rechazarFoto(input, imgId, box, placeholder, "No se detecta el rostro en el C.I. Anverso. Encuadre mejor sin reflejos.");
                             return;
                         }
-                    } catch (err) {
-                        console.warn("FaceDetector no disponible en este dispositivo:", err);
                     }
+
+                    const imagenFinal = canvasComp.toDataURL('image/jpeg', 0.90);
+                    img.crossOrigin = "anonymous";
+                    img.src = imagenFinal;
+                    img.style.display = 'block';
+                    if (placeholder) placeholder.style.display = 'none';
+                    box.style.border = "1px solid #16a34a";
+                    box.style.background = "#f0fdf4";
+                    estadoCI[imgId] = 'valido';
+                } catch (err) {
+                    console.error(err);
+                    rechazarFoto(input, imgId, box, placeholder, "Error al procesar la imagen del C.I. Intente nuevamente.");
                 }
-
-                if (typeof Tesseract !== 'undefined' && navigator.onLine) {
-                    try {
-                        const { data: { text } } = await Tesseract.recognize(canvasComp, 'spa');
-                        const textoLimpio = (text || '').replace(/\s+/g, ' ').trim();
-                        const soloNumeros = (text || '').replace(/\D/g, '');
-                        const ciLimpio = ci.replace(/\D/g, '');
-
-                        if (textoLimpio.length < 20) {
-                            rechazarFoto(input, imgId, box, placeholder, "No se aprecia texto legible en el documento. Tome la foto con mejor enfoque.");
-                            return;
-                        }
-                        if (esAnverso && ciLimpio.length >= 5 && !soloNumeros.includes(ciLimpio)) {
-                            rechazarFoto(input, imgId, box, placeholder, `No se distingue el número de C.I. (${ci}) en el anverso. Verifique que esté nítido.`);
-                            return;
-                        }
-                    } catch (ocrErr) {
-                        console.warn("OCR no disponible o falló, se mantiene filtro de calidad:", ocrErr);
-                    }
-                }
-
-                const imagenFinal = canvasComp.toDataURL('image/jpeg', 0.90);
-                img.crossOrigin = "anonymous";
-                img.src = imagenFinal;
-                img.style.display = 'block';
-                if (placeholder) placeholder.style.display = 'none';
-                box.style.border = "1px solid #16a34a";
-                box.style.background = "#f0fdf4";
-                estadoCI[imgId] = 'valido';
             };
         };
         reader.readAsDataURL(input.files[0]);
