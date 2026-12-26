@@ -254,12 +254,13 @@
             margin: 0;
         }
         .crop-btn-rotate {
-            background: #eff6ff;
-            color: #1e3a8a;
-            border: 1px solid #bfdbfe;
-            padding: 7px 11px;
-            font-size: 11.5px;
+            background: #1e3a8a;
+            color: #ffffff;
+            border: none;
+            padding: 8px 12px;
+            font-size: 12px;
             border-radius: 5px;
+            white-space: nowrap;
         }
         .crop-modal-hint {
             font-size: 12px;
@@ -287,6 +288,7 @@
         .crop-controls {
             display: flex;
             align-items: center;
+            flex-wrap: wrap;
             gap: 10px;
             margin-top: 12px;
             font-size: 12px;
@@ -295,6 +297,7 @@
         }
         .crop-controls input[type="range"] {
             flex: 1;
+            min-width: 120px;
         }
         .crop-actions {
             display: grid;
@@ -395,7 +398,6 @@ o requerimiento.</p>
     <div class="crop-modal-card">
         <div class="crop-modal-header">
             <div class="crop-modal-title" id="crop-modal-titulo">Encuadre su Cédula de Identidad</div>
-            <button type="button" class="crop-btn-rotate" id="crop-rotar"><i class="fas fa-rotate-right"></i> Girar 90°</button>
         </div>
         <p class="crop-modal-hint">Arrastre la foto para centrar el documento dentro del marco (1.586:1), gire si está al revés y ajuste el zoom.</p>
         <div class="crop-stage" id="crop-stage">
@@ -405,6 +407,7 @@ o requerimiento.</p>
             <span>Zoom</span>
             <input type="range" id="crop-zoom" min="1" max="3" step="0.05" value="1">
             <span id="crop-zoom-val">1.0x</span>
+            <button type="button" class="crop-btn-rotate" id="crop-rotar"><i class="fas fa-rotate-right"></i> Girar 90°</button>
         </div>
         <div class="crop-actions">
             <button type="button" class="crop-btn-cancel" id="crop-cancelar">Cancelar</button>
